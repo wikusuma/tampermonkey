@@ -5,6 +5,8 @@
 // @description  Mengurutkan daftar output di panel Studio NotebookLM secara ascending berdasarkan nomor urut (seq) lalu judul.
 // @author       wikusuma
 // @match        https://notebook.google.com/*
+// @updateURL    https://github.com/wikusuma/tampermonkey/tree/main/google-com/notebook/sort-notebook-studio-output.js
+// @downloadURL  https://github.com/wikusuma/tampermonkey/tree/main/google-com/notebook/sort-notebook-studio-output.js
 // @grant        none
 // ==/UserScript==
 
