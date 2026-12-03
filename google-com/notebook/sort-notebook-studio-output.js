@@ -1,36 +1,36 @@
 // ==UserScript==
 // @name         NotebookLM Studio Output Sorter (Seq + Title ASC)
 // @namespace    http://tampermonkey.net/
-// @version      1.0
-// @description  Mengurutkan daftar output di panel Studio NotebookLM secara ascending berdasarkan nomor urut (seq) lalu judul.
+// @version      1.2
+// @description  Mengurutkan daftar output di panel Studio NotebookLM secara ascending berdasarkan seq no + titik + title.
 // @author       wikusuma
 // @match        https://notebook.google.com/*
-// @updateURL    https://github.com/wikusuma/tampermonkey/tree/main/google-com/notebook/sort-notebook-studio-output.js
-// @downloadURL  https://github.com/wikusuma/tampermonkey/tree/main/google-com/notebook/sort-notebook-studio-output.js
+// @updateURL    https://raw.githubusercontent.com/wikusuma/tampermonkey/main/google-com/notebook/sort-notebook-studio-output.js
+// @downloadURL  https://raw.githubusercontent.com/wikusuma/tampermonkey/main/google-com/notebook/sort-notebook-studio-output.js
 // @grant        none
 // ==/UserScript==
 
 (function() {
     'use strict';
 
-    // Fungsi ekstraksi seq number dan judul bersih
+    // Ekstraksi seq number ("8.Judul" -> seq: 8, title: "judul")
     function parseItemName(text) {
         const cleanText = text.replace(/\s+/g, ' ').trim();
-        // Mencocokkan pola angka di awal judul (contoh: "1.Judul", "2. Judul", "10 - Judul", "03_Judul")
-        const match = cleanText.match(/^(\d+)[\.\-\_\s]+(.*)$/);
+        // Cocokkan angka di awal diikuti titik (opsional spasi setelah titik), contoh: "8.Panduan..." atau "1. fsd..."
+        const match = cleanText.match(/^(\d+)\.\s*(.+)$/);
         if (match) {
             return {
                 hasSeq: true,
                 seq: parseInt(match[1], 10),
                 title: match[2].trim().toLowerCase(),
-                raw: cleanText.toLowerCase()
+                raw: cleanText
             };
         }
         return {
             hasSeq: false,
             seq: Infinity,
             title: cleanText.toLowerCase(),
-            raw: cleanText.toLowerCase()
+            raw: cleanText
         };
     }
 
@@ -40,75 +40,80 @@
             if (a.seq !== b.seq) return a.seq - b.seq;
             return a.title.localeCompare(b.title);
         }
-        if (a.hasSeq && !b.hasSeq) return -1; // Yang punya nomor urut didahulukan
+        if (a.hasSeq && !b.hasSeq) return -1;
         if (!a.hasSeq && b.hasSeq) return 1;
         return a.title.localeCompare(b.title);
     }
 
-    function sortStudioList() {
-        // Mencari kontainer daftar artefak di panel Studio (berdasarkan struktur DOM Angular/Material NotebookLM)
-        // Mencari elemen dengan tombol opsi titik tiga (more_vert) di sisi kanan panel Studio
-        const studioHeaders = Array.from(document.querySelectorAll('h2, h3, div, span'))
-            .filter(el => el.textContent.trim() === 'Studio');
+    // Cari kontainer daftar output Studio secara akurat menggunakan pola "sources ·"
+    function findStudioListContainer() {
+        const metaNodes = Array.from(document.querySelectorAll('span, div, p'))
+            .filter(el => el.children.length === 0 && /\d+\s+sources?\s*·/i.test(el.textContent));
 
-        if (studioHeaders.length === 0) return;
+        if (metaNodes.length < 2) return null;
 
-        // Telusuri kontainer parent dari panel Studio
-        let studioPanel = studioHeaders[0].closest('section, aside, [class*="studio"], [class*="panel"]') || studioHeaders[0].parentElement?.parentElement;
-        if (!studioPanel) return;
-
-        // Cari semua tombol "more_vert" di dalam panel Studio sebagai jangkar item daftar
-        const moreButtons = Array.from(studioPanel.querySelectorAll('button'))
-            .filter(btn => btn.textContent.includes('more_vert') || btn.getAttribute('aria-label')?.toLowerCase().includes('more'));
-
-        if (moreButtons.length < 2) return;
-
-        // Identifikasi elemen baris (row) dari setiap item
-        const itemRows = moreButtons.map(btn => {
-            // Naik beberapa level untuk mendapatkan kontainer satu baris penuh
-            let row = btn.parentElement;
-            while (row && row.parentElement && row.parentElement.children.length < 2) {
-                row = row.parentElement;
+        const getAncestors = (el) => {
+            const list = [];
+            let curr = el;
+            while (curr && curr !== document.body) {
+                list.push(curr);
+                curr = curr.parentElement;
             }
-            return row;
-        }).filter(Boolean);
+            return list;
+        };
 
-        if (itemRows.length < 2) return;
+        const ancestors1 = getAncestors(metaNodes[0]);
+        const ancestors2 = new Set(getAncestors(metaNodes[1]));
+        const listContainer = ancestors1.find(el => ancestors2.has(el));
 
-        // Pastikan semua item berada dalam satu parent container yang sama
-        const listContainer = itemRows[0].parentElement;
-        const validRows = Array.from(listContainer.children).filter(child =>
-            child.querySelector('button') && child.textContent.trim().length > 0
+        if (!listContainer) return null;
+
+        const rows = Array.from(listContainer.children).filter(child =>
+            /\d+\s+sources?\s*·/i.test(child.innerText)
         );
 
-        if (validRows.length < 2) return;
+        return rows.length >= 2 ? { listContainer, rows } : null;
+    }
 
-        // Ekstrak metadata tiap baris untuk pengurutan
-        const mapped = validRows.map(el => {
-            // Ambil teks judul utama (biasanya elemen teks pertama yang signifikan sebelum metadata "sources · 1m ago")
-            const textLines = el.innerText.split('\n').map(t => t.trim()).filter(Boolean);
-            // Filter ikon material seperti 'more_vert', 'play_arrow', 'progress_activity'
-            const titleCandidate = textLines.find(line =>
-                !['more_vert', 'play_arrow', 'progress_activity', 'auto_tab_group', 'videocam', 'tablet', 'flowchart', 'stacked_bar_chart', 'markdown', 'Unread'].includes(line)
-            ) || '';
+    // Ekstrak judul bersih dari satu baris item Studio
+    function extractRowTitle(rowEl) {
+        const ignoreTokens = new Set([
+            'more_vert', 'play_arrow', 'pause', 'progress_activity',
+            'auto_tab_group', 'videocam', 'tablet', 'flowchart',
+            'stacked_bar_chart', 'markdown', 'audio_spark', 'quiz', 'copy', 'Unread'
+        ]);
 
+        const lines = rowEl.innerText
+            .split('\n')
+            .map(l => l.trim())
+            .filter(l => l && !ignoreTokens.has(l) && !/\d+\s+sources?\s*·/i.test(l));
+
+        return lines[0] || '';
+    }
+
+    function sortStudioList() {
+        const found = findStudioListContainer();
+        if (!found) return;
+
+        const { listContainer, rows } = found;
+
+        const mapped = rows.map(el => {
+            const titleText = extractRowTitle(el);
             return {
                 element: el,
-                meta: parseItemName(titleCandidate)
+                meta: parseItemName(titleText)
             };
         });
 
-        // Cek apakah urutan saat ini sudah sesuai agar tidak memicu loop DOM mutation
         const sorted = [...mapped].sort((a, b) => compareStudioItems(a.meta, b.meta));
         const isAlreadySorted = mapped.every((item, idx) => item.element === sorted[idx].element);
 
         if (!isAlreadySorted) {
-            // Terapkan urutan baru ke DOM
             sorted.forEach(item => listContainer.appendChild(item.element));
         }
     }
 
-    // Tambahkan tombol manual "Sort ASC" di header Studio agar bisa dipicu kapan saja
+    // Sisipkan tombol Sort ASC di header Studio
     function injectSortButton() {
         const studioLabels = Array.from(document.querySelectorAll('*'))
             .filter(el => el.children.length === 0 && el.textContent.trim() === 'Studio');
@@ -119,6 +124,7 @@
 
             const btn = document.createElement('button');
             btn.id = 'tm-studio-sort-btn';
+            btn.type = 'button';
             btn.textContent = '⇅ Sort ASC';
             btn.title = 'Urutkan Studio Output berdasarkan Seq No + Judul (ASC)';
             Object.assign(btn.style, {
@@ -134,6 +140,7 @@
             });
 
             btn.addEventListener('click', (e) => {
+                e.preventDefault();
                 e.stopPropagation();
                 sortStudioList();
             });
@@ -142,14 +149,13 @@
         });
     }
 
-    // Pantau perubahan DOM saat item Studio selesai di-generate atau notebook dibuka
     let debounceTimer;
     const observer = new MutationObserver(() => {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
             injectSortButton();
             sortStudioList();
-        }, 600);
+        }, 500);
     });
 
     observer.observe(document.body, {
