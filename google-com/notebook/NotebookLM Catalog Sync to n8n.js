@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NotebookLM Catalog Sync to n8n
 // @namespace    http://tampermonkey.net/
-// @version      1.2.0
+// @version      1.3.0
 // @description  Ekstrak daftar notebook, collection, dan relasinya dari notebook.google.com
 // @author       wikusuma
 // @match        https://notebook.google.com/*
