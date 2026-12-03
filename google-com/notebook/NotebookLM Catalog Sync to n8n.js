@@ -5,8 +5,8 @@
 // @description  Ekstrak daftar notebook, collection, dan relasinya dari notebook.google.com
 // @author       wikusuma
 // @match        https://notebook.google.com/*
-// @updateURL    https://raw.githubusercontent.com/wikusuma/tampermonkey/main/google-com/notebook/sort-notebook-studio-output.js
-// @downloadURL  https://raw.githubusercontent.com/wikusuma/tampermonkey/main/google-com/notebook/sort-notebook-studio-output.js
+// @updateURL    https://raw.githubusercontent.com/wikusuma/tampermonkey/main/google-com/notebook/NotebookLM Catalog Sync to n8n.js
+// @downloadURL  https://raw.githubusercontent.com/wikusuma/tampermonkey/main/google-com/notebook/NotebookLM Catalog Sync to n8n.js
 // @grant        GM_xmlhttpRequest
 // @connect      localhost
 // @connect      127.0.0.1
