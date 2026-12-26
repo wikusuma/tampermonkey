@@ -96,7 +96,8 @@
         debug: true
     };
     const Logger = {
-        info: (msg) => CONFIG.debug && console.log(`[${CONFIG.name} INFO]:`, msg), error: (msg) => console.error(`[${CONFIG.name} ERROR]:`, msg)
+        info: (msg) => CONFIG.debug && console.log(`[${CONFIG.name} INFO]:`, msg),
+        error: (msg) => console.error(`[${CONFIG.name} ERROR]:`, msg)
     };
 
     // ==========================================
@@ -201,10 +202,46 @@
     function createIconElement(p) {
         const icon = document.createElement('span');
         icon.className = 'search-icon';
-        icon.title = `Cari di ${p.name}`; const svgFn = SVG_MAP[p.id]; if (svgFn) { icon.innerHTML = svgFn(p.color); } else { icon.style.cssText = `color: ${p.color}; font-weight: bold; font-size: 12px; padding: 0 4px;`;
-            icon.textContent = `[${p.name[0]}]`; } icon.onclick = (e) => { e.stopPropagation(); window.open(p.url, '_blank'); }; return icon; }  // ========================================== // 4. MODULE 1: TITLE PAGES (PLAYER & CROSSSEARCH) // ========================================== const TitleModules = { init() { const path = window.location.pathname; if (!path.startsWith('/title/tt')) return; const match = path.match(/\/title\/(tt\d+)/); if (!match) return; const imdbId = match[1]; this.injectPlayerButton(imdbId); this.injectCrossSearch(imdbId); renderComprehensivePG(imdbId); }, injectPlayerButton(imdbId) { const container = document.querySelector('[data-testid^="watched-button-"]'); if (!container \vert{}\vert{} document.getElementById('free-watch-button')) return; const seasonEpisode = document .querySelector('[data-testid="hero-subnav-bar-season-episode-numbers-section"]') ?.textContent.match(/([ST])\s?\.?\s?(\d+)\.\s?([EBP])\s?\.?\s?(\d+)/i); let watchUrl = seasonEpisode ? `https://vidfast.vc/tv/${imdbId}/${seasonEpisode[2]}/${seasonEpisode[4]}`
+        icon.title = `Cari di ${p.name}`;
+        const svgFn = SVG_MAP[p.id];
+        if (svgFn) {
+            icon.innerHTML = svgFn(p.color);
+        } else {
+            icon.style.cssText = `color: ${p.color}; font-weight: bold; font-size: 12px; padding: 0 4px;`;
+            icon.textContent = `[${p.name[0]}]`;
+        }
+        icon.onclick = (e) => {
+            e.stopPropagation();
+            window.open(p.url, '_blank');
+        };
+        return icon;
+    }
+
+    // ==========================================
+    // 4. MODULE 1: TITLE PAGES (PLAYER & CROSSSEARCH)
+    // ==========================================
+    const TitleModules = {
+        init() {
+            const path = window.location.pathname;
+            if (!path.startsWith('/title/tt')) return;
+            const match = path.match(/\/title\/(tt\d+)/);
+            if (!match) return;
+            const imdbId = match[1];
+            this.injectPlayerButton(imdbId);
+            this.injectCrossSearch(imdbId);
+            renderComprehensivePG(imdbId);
+        },
+        injectPlayerButton(imdbId) {
+            const container = document.querySelector('[data-testid^="watched-button-"]');
+            if (!container || document.getElementById('free-watch-button')) return;
+            const seasonEpisode = document
+                .querySelector('[data-testid="hero-subnav-bar-season-episode-numbers-section"]')
+                ?.textContent.match(/([ST])\s?\.?\s?(\d+)\.\s?([EBP])\s?\.?\s?(\d+)/i);
+            let watchUrl = seasonEpisode
+                ? `https://vidfast.vc/tv/${imdbId}/${seasonEpisode[2]}/${seasonEpisode[4]}`
                 : (/Episode guide/i.test(document.body.innerText)
-                    ? `https://vidfast.vc/tv/${imdbId}/1/1` : `https://vidfast.vc/movie/${imdbId}`);
+                    ? `https://vidfast.vc/tv/${imdbId}/1/1`
+                    : `https://vidfast.vc/movie/${imdbId}`);
             const btn = document.createElement('button');
             btn.id = 'free-watch-button';
             btn.className = 'ipc-btn ipc-btn--full-width ipc-btn--left-align-content ipc-btn--large-height ipc-btn--core-baseAlt ipc-secondary-button';
@@ -256,14 +293,353 @@
             if (isTvSeries) {
                 uindexUrl = `https://uindex.org/search.php?search=${encodeURIComponent(titleText)}&c=2`;
                 uindexLabel = 'UIndex (TV Series Torrent)';
-                x1337Url = `https://1337x.la/search/${format1337x(titleText)}/1/`; x1337Label = '1337x (TV Series Torrent)'; } else { const movieSearchQuery = releaseYear ? `${titleText} (${releaseYear})` : titleText; uindexUrl = `https://uindex.org/search.php?search=${encodeURIComponent(movieSearchQuery)}&c=1&p=1`;
+                x1337Url = `https://1337x.la/search/${format1337x(titleText)}/1/`;
+                x1337Label = '1337x (TV Series Torrent)';
+            } else {
+                const movieSearchQuery = releaseYear ? `${titleText} (${releaseYear})` : titleText;
+                uindexUrl = `https://uindex.org/search.php?search=${encodeURIComponent(movieSearchQuery)}&c=1&p=1`;
                 uindexLabel = 'UIndex (Movies Torrent)';
-                const query1337x = releaseYear ? `${titleText}${releaseYear}` : titleText;
-                x1337Url = `https://1337x.la/search/${format1337x(query1337x)}/1/`; x1337Label = '1337x (Movies Torrent)'; }  const container = document.createElement('span'); container.className = 'search-icons-container'; const searchPlatforms = [ { id: 'uindex', name: uindexLabel, color: '#00b4d8', url: uindexUrl }, { id: 'x1337', name: x1337Label, color: '#ff3333', url: x1337Url }, { id: 'vidfast', name: 'Vidfast', color: '#00E676', url: isTvSeries ? `https://vidfast.vc/tv/${imdbId}/1/1` : `https://vidfast.vc/movie/${imdbId}` }, { id: 'stremio', name: 'Stremio', color: '#7c3aed', url: isTvSeries ? `https://web.stremio.com/#/detail/series/${imdbId}` : `https://web.stremio.com/#/detail/movie/${imdbId}` }, { id: 'tmdb', name: 'TMDB', color: '#01b4e4', url: `https://www.themoviedb.org/search?query=${encodeURIComponent(titleText)}` },
-                { id: 'letterboxd', name: 'Letterboxd', color: '#00e054', url: `https://letterboxd.com/search/${encodeURIComponent(titleText)}/` }, { id: 'allmovie', name: 'AllMovie', color: '#e50914', url: `https://www.allmovie.com/search/all/${encodeURIComponent(titleText)}` },
-                { id: 'rottentomatoes', name: 'Rotten Tomatoes', color: '#fa320a', url: `https://www.rottentomatoes.com/search?search=${encodeURIComponent(titleText)}` }, { id: 'metacritic', name: 'Metacritic', color: '#f5c518', url: `https://www.metacritic.com/search/${encodeURIComponent(titleText)}/` },
-                { id: 'justwatch', name: 'JustWatch', color: '#ffe100', url: `https://www.justwatch.com/us/search?q=${encodeURIComponent(titleText)}` }, { id: 'plex', name: 'Plex', color: '#e5a00d', url: `https://watch.plex.tv/search?q=${encodeURIComponent(titleText)}&query=${encodeURIComponent(titleText)}` }, { id: 'reddit', name: 'Reddit', color: '#FF4500', url: `https://www.reddit.com/search/?q=${encodeURIComponent(titleText)}` },
-                { id: 'google', name: 'Google', color: '#4285F4', url: `https://www.google.com/search?q=${encodeURIComponent(titleText)}` }, { id: 'youtube', name: 'YouTube', color: '#FF0000', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(titleText)}` },
-                { id: 'x', name: 'X (Twitter)', color: '#1DA1F2', url: `https://x.com/search?q=${encodeURIComponent(titleText)}` }, { id: 'instagram', name: 'Instagram', color: '#E1306C', url: `https://www.instagram.com/explore/tags/${encodeURIComponent(titleText.replace(/\s+/g, ''))}/` },
-                { id: 'facebook', name: 'Facebook', color: '#1877F2', url: `https://www.facebook.com/search/top?q=${encodeURIComponent(titleText)}` } ]; searchPlatforms.forEach(p => container.appendChild(createIconElement(p))); targetElem.appendChild(container); } };  // ========================================== // 5. MODULE 2: NAME PAGES (CELEBRITY / ARTIST) // ========================================== const NameModules = { init() { const path = window.location.pathname; if (!path.startsWith('/name/nm')) return; const match = path.match(/\/name\/(nm\d+)/); if (!match) return; this.injectNameSearch(); }, injectNameSearch() { const targetElem = document.querySelector('h1[data-testid="hero__pageTitle"], h1.hero__primary-text, .name-overview-widget h1, h1'); if (!targetElem \vert{}\vert{} targetElem.querySelector('.search-icons-container')) return; let nameText = ""; for (const child of targetElem.childNodes) { if (child.nodeType === Node.TEXT_NODE) { nameText += child.textContent; } else if (child.nodeType === Node.ELEMENT_NODE && !child.classList.contains('search-icons-container')) { nameText += child.textContent; } } nameText = nameText.trim(); if (!nameText) return; const container = document.createElement('span'); container.className = 'search-icons-container'; const searchPlatforms = [ { id: 'tmdb', name: 'TMDB', color: '#01b4e4', url: `https://www.themoviedb.org/search/person?query=${encodeURIComponent(nameText)}` },
-                { id: 'letterboxd', name: 'Letterboxd', color: '#00e054', url: `
+                const query1337x = releaseYear ? `${titleText} ${releaseYear}` : titleText;
+                x1337Url = `https://1337x.la/search/${format1337x(query1337x)}/1/`;
+                x1337Label = '1337x (Movies Torrent)';
+            }
+
+            const container = document.createElement('span');
+            container.className = 'search-icons-container';
+            const searchPlatforms = [
+                { id: 'uindex', name: uindexLabel, color: '#00b4d8', url: uindexUrl },
+                { id: 'x1337', name: x1337Label, color: '#ff3333', url: x1337Url },
+                { id: 'vidfast', name: 'Vidfast', color: '#00E676', url: isTvSeries ? `https://vidfast.vc/tv/${imdbId}/1/1` : `https://vidfast.vc/movie/${imdbId}` },
+                { id: 'stremio', name: 'Stremio', color: '#7c3aed', url: isTvSeries ? `https://web.stremio.com/#/detail/series/${imdbId}` : `https://web.stremio.com/#/detail/movie/${imdbId}` },
+                { id: 'tmdb', name: 'TMDB', color: '#01b4e4', url: `https://www.themoviedb.org/search?query=${encodeURIComponent(titleText)}` },
+                { id: 'letterboxd', name: 'Letterboxd', color: '#00e054', url: `https://letterboxd.com/search/${encodeURIComponent(titleText)}/` },
+                { id: 'allmovie', name: 'AllMovie', color: '#e50914', url: `https://www.allmovie.com/search/all/${encodeURIComponent(titleText)}` },
+                { id: 'rottentomatoes', name: 'Rotten Tomatoes', color: '#fa320a', url: `https://www.rottentomatoes.com/search?search=${encodeURIComponent(titleText)}` },
+                { id: 'metacritic', name: 'Metacritic', color: '#f5c518', url: `https://www.metacritic.com/search/${encodeURIComponent(titleText)}/` },
+                { id: 'justwatch', name: 'JustWatch', color: '#ffe100', url: `https://www.justwatch.com/us/search?q=${encodeURIComponent(titleText)}` },
+                { id: 'plex', name: 'Plex', color: '#e5a00d', url: `https://watch.plex.tv/search?q=${encodeURIComponent(titleText)}&query=${encodeURIComponent(titleText)}` },
+                { id: 'reddit', name: 'Reddit', color: '#FF4500', url: `https://www.reddit.com/search/?q=${encodeURIComponent(titleText)}` },
+                { id: 'google', name: 'Google', color: '#4285F4', url: `https://www.google.com/search?q=${encodeURIComponent(titleText)}` },
+                { id: 'youtube', name: 'YouTube', color: '#FF0000', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(titleText)}` },
+                { id: 'x', name: 'X (Twitter)', color: '#1DA1F2', url: `https://x.com/search?q=${encodeURIComponent(titleText)}` },
+                { id: 'instagram', name: 'Instagram', color: '#E1306C', url: `https://www.instagram.com/explore/tags/${encodeURIComponent(titleText.replace(/\s+/g, ''))}/` },
+                { id: 'facebook', name: 'Facebook', color: '#1877F2', url: `https://www.facebook.com/search/top?q=${encodeURIComponent(titleText)}` }
+            ];
+            searchPlatforms.forEach(p => container.appendChild(createIconElement(p)));
+            targetElem.appendChild(container);
+        }
+    };
+
+    // ==========================================
+    // 5. MODULE 2: NAME PAGES (CELEBRITY / ARTIST)
+    // ==========================================
+    const NameModules = {
+        init() {
+            const path = window.location.pathname;
+            if (!path.startsWith('/name/nm')) return;
+            const match = path.match(/\/name\/(nm\d+)/);
+            if (!match) return;
+            this.injectNameSearch();
+        },
+        injectNameSearch() {
+            const targetElem = document.querySelector('h1[data-testid="hero__pageTitle"], h1.hero__primary-text, .name-overview-widget h1, h1');
+            if (!targetElem || targetElem.querySelector('.search-icons-container')) return;
+            let nameText = "";
+            for (const child of targetElem.childNodes) {
+                if (child.nodeType === Node.TEXT_NODE) {
+                    nameText += child.textContent;
+                } else if (child.nodeType === Node.ELEMENT_NODE && !child.classList.contains('search-icons-container')) {
+                    nameText += child.textContent;
+                }
+            }
+            nameText = nameText.trim();
+            if (!nameText) return;
+            const container = document.createElement('span');
+            container.className = 'search-icons-container';
+            const searchPlatforms = [
+                { id: 'tmdb', name: 'TMDB', color: '#01b4e4', url: `https://www.themoviedb.org/search/person?query=${encodeURIComponent(nameText)}` },
+                { id: 'letterboxd', name: 'Letterboxd', color: '#00e054', url: `https://letterboxd.com/search/${encodeURIComponent(nameText)}/` },
+                { id: 'allmovie', name: 'AllMovie', color: '#e50914', url: `https://www.allmovie.com/search/all/${encodeURIComponent(nameText)}` },
+                { id: 'rottentomatoes', name: 'Rotten Tomatoes', color: '#fa320a', url: `https://www.rottentomatoes.com/search?search=${encodeURIComponent(nameText)}` },
+                { id: 'metacritic', name: 'Metacritic', color: '#f5c518', url: `https://www.metacritic.com/search/${encodeURIComponent(nameText)}/` },
+                { id: 'plex', name: 'Plex', color: '#e5a00d', url: `https://watch.plex.tv/search?q=${encodeURIComponent(nameText)}&query=${encodeURIComponent(nameText)}` },
+                { id: 'x', name: 'X (Twitter)', color: '#1DA1F2', url: `https://x.com/search?q=${encodeURIComponent(nameText)}` },
+                { id: 'instagram', name: 'Instagram', color: '#E1306C', url: `https://www.instagram.com/explore/tags/${encodeURIComponent(nameText.replace(/\s+/g, ''))}/` },
+                { id: 'facebook', name: 'Facebook', color: '#1877F2', url: `https://www.facebook.com/search/top?q=${encodeURIComponent(nameText)}` },
+                { id: 'youtube', name: 'YouTube', color: '#FF0000', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(nameText)}` },
+                { id: 'google', name: 'Google', color: '#4285F4', url: `https://www.google.com/search?q=${encodeURIComponent(nameText)}` },
+                { id: 'reddit', name: 'Reddit', color: '#FF4500', url: `https://www.reddit.com/search/?q=${encodeURIComponent(nameText)}` }
+            ];
+            searchPlatforms.forEach(p => container.appendChild(createIconElement(p)));
+            targetElem.appendChild(container);
+        }
+    };
+
+    // ==========================================
+    // 6. MODULE 3: COMPREHENSIVE PARENTAL GUIDE
+    // ==========================================
+    function escapeHTML(str) {
+        if (!str) return "";
+        return String(str).replace(/[&<>'"]/g, (tag) => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
+        }[tag] || tag));
+    }
+
+    function cleanText(el) {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll('button, [class*="vote"], [class*="edit"], [class*="btn"], [class*="severity"]').forEach((child) => child.remove());
+        const text = clone.textContent.replace(/\s+/g, " ").trim().replace(/\s*Edit\s*$/i, "").trim();
+        if (!text || text.length < 5 || /^(none|mild|moderate|severe)$/i.test(text)) return "";
+        return text;
+    }
+
+    function parseComprehensiveGuide(html) {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const categories = [
+            { key: 'certifications', regex: /^certificates?$/i, label: 'Content Rating' },
+            { key: 'nudity', regex: /^sex\s*[&]\s*nudity$/i, label: 'Sex & Nudity' },
+            { key: 'violence', regex: /^violence\s*[&]\s*gore$/i, label: 'Violence & Gore' },
+            { key: 'profanity', regex: /^profanity$/i, label: 'Profanity' },
+            { key: 'alcohol', regex: /^alcohol[,\s]*drugs\s*[&]\s*smoking$/i, label: 'Alcohol, Drugs & Smoking' },
+            { key: 'frightening', regex: /^frightening\s*[&]\s*intense\s*scenes$/i, label: 'Frightening & Intense Scenes' }
+        ];
+        const results = {};
+        categories.forEach(cat => { results[cat.key] = { label: cat.label, severity: 'unknown', items: [] }; });
+        const sections = doc.querySelectorAll('section, .ipc-page-section, div[id]');
+        sections.forEach(sec => {
+            const header = sec.querySelector('h2, h3, h4, [data-testid*="section"]');
+            if (!header) return;
+            const hText = header.textContent.trim();
+            categories.forEach(cat => {
+                if (cat.regex.test(hText) || sec.id === cat.key) {
+                    const topText = (sec.querySelector('.ipc-signpost__text') || sec).textContent.slice(0, 300).toLowerCase();
+                    const matchTop = topText.match(/(?:^|[^a-zA-Z])(severe|moderate|mild|none)(?:$|[^a-zA-Z])/i);
+                    if (matchTop) results[cat.key].severity = matchTop[1].toLowerCase();
+                    const items = [];
+                    sec.querySelectorAll('.ipc-html-content-inner-div, .ipl-zebra-list__item, li').forEach(el => {
+                        const t = cleanText(el);
+                        if (t && !items.includes(t)) items.push(t);
+                    });
+                    results[cat.key].items = items;
+                }
+            });
+        });
+        return results;
+    }
+
+    async function fetchComprehensivePG(titleId) {
+        const cacheKey = `${CONFIG.name}_comprehensive_pg_${titleId}`;
+        const cached = CacheManager.get(cacheKey);
+        if (cached) return cached;
+        return new Promise((resolve) => {
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: `https://www.imdb.com/title/${titleId}/parentalguide`,
+                onload: (res) => {
+                    const data = parseComprehensiveGuide(res.responseText);
+                    CacheManager.set(cacheKey, data);
+                    resolve(data);
+                },
+                onerror: () => resolve(null)
+            });
+        });
+    }
+
+    async function renderComprehensivePG(titleId) {
+        if (document.getElementById("single-movie-pg-box")) return;
+        let targetAnchor = document.querySelector('ul.ipc-metadata-list--base, [data-testid="hero-subnav-bar-left-block"] ~ ul, div[data-testid="title-pc-expanded-section"], li[data-testid="title-pc-principal-credit"]');
+        if (!targetAnchor) {
+            targetAnchor = document.querySelector('[data-testid="plot-xl"], [data-testid="plot-l"], [data-testid="plot"]');
+        }
+        if (!targetAnchor || !targetAnchor.parentNode) return;
+        const box = document.createElement("div");
+        box.id = "single-movie-pg-box";
+        box.innerHTML = `
+            <div class="single-pg-header">
+                <div class="single-pg-header-left" id="single-pg-main-toggle">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#f5c518"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                    <span>Parents Guide: Comprehensive Content Overview</span>
+                    <svg class="single-pg-toggle-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+                </div>
+                <a href="/title/${escapeHTML(titleId)}/parentalguide" class="single-pg-link" target="_blank">Lihat Detail &rarr;</a>
+            </div>
+            <div id="comprehensive-pg-content" style="color: rgba(255,255,255,0.88);">
+                <div style="color: #888; font-size: 12px; padding: 6px 0;">Memuat rincian Parental Guide dari semua kategori...</div>
+            </div>
+        `;
+        targetAnchor.parentNode.insertBefore(box, targetAnchor);
+        box.querySelector("#single-pg-main-toggle").addEventListener("click", () => {
+            box.classList.toggle("is-collapsed");
+        });
+        const data = await fetchComprehensivePG(titleId);
+        const contentContainer = box.querySelector("#comprehensive-pg-content");
+        if (!data) {
+            contentContainer.innerHTML = `<div style="color: #f87171; font-size: 12px;">Gagal memuat data Parental Guide.</div>`;
+            return;
+        }
+        contentContainer.innerHTML = "";
+        Object.values(data).forEach(cat => {
+            const row = document.createElement("div");
+            row.className = "pg-category-row";
+            const sev = cat.severity || "unknown";
+            const itemsHtml = cat.items.length > 0
+                ? `<ul>${cat.items.map(i => `<li>${escapeHTML(i)}</li>`).join("")}</ul>`
+                : `<div style="color:#777; font-style:italic; font-size:11px;">Tidak ada catatan narasi spesifik.</div>`;
+            row.innerHTML = `
+                <div class="pg-category-header">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span class="pg-category-title">${cat.label}</span>
+                        <span class="nudity-badge nudity-badge--${sev}">${sev}</span>
+                    </div>
+                    <svg class="pg-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+                </div>
+                <div class="pg-category-details" style="display: none;">${itemsHtml}</div>
+            `;
+            row.querySelector(".pg-category-header").addEventListener("click", () => {
+                const details = row.querySelector(".pg-category-details");
+                const isOpen = details.style.display !== "none";
+                details.style.display = isOpen ? "none" : "block";
+                row.classList.toggle("is-open", !isOpen);
+            });
+            contentContainer.appendChild(row);
+        });
+    }
+
+    // ==========================================
+    // 7. MODULE 4: ON-DEMAND LIST SCANNER (SAFE & FIXED)
+    // ==========================================
+    const SafeListScannerModule = {
+        isTargetPage() {
+            const p = window.location.pathname.toLowerCase();
+            return p.startsWith('/find') || p.startsWith('/list/') || p.startsWith('/name/nm') || p.includes('/watchlist') || p.startsWith('/chart/') || p.includes('/search/title');
+        },
+        init() {
+            if (!this.isTargetPage()) return;
+            if (document.getElementById('imdb-safe-scan-panel')) return;
+            const panel = document.createElement('div');
+            panel.id = 'imdb-safe-scan-panel';
+            panel.className = 'list-scan-panel';
+            panel.innerHTML = `
+                <span style="color: #f5c518; font-size: 12px; font-weight: bold;">IMDb Guide Scanner:</span>
+                <button class="list-scan-btn" id="run-safe-scan-btn">🔍 Muat Parents Guide List</button>
+                <span id="scan-status-text" style="color: #aaa; font-size: 11px;">Siap</span>
+            `;
+            (document.body || document.documentElement).appendChild(panel);
+            document.getElementById('run-safe-scan-btn').addEventListener('click', async () => {
+                const btn = document.getElementById('run-safe-scan-btn');
+                const status = document.getElementById('scan-status-text');
+                btn.disabled = true;
+                btn.style.opacity = '0.6';
+                const candidateContainers = [
+                    'li.ipc-metadata-list-summary-item', '.ipc-metadata-list-summary-item', 'ul.ipc-metadata-list > li',
+                    'div[data-testid="chart-layout-main-column"] li', 'section[data-testid="find-results-section-title"] li',
+                    'li.find-title-result', 'li[data-testid="find-results-section-title"]', 'li[data-testid="list-page-mc-total-items"]',
+                    '.cli-parent', '.lister-item', 'tr.findResult', '.list_item'
+                ].join(', ');
+                const containers = Array.from(document.querySelectorAll(candidateContainers));
+                const scanQueue = [];
+                const registeredTtIds = new Set();
+                document.querySelectorAll('.pg-inline-wrapper').forEach(w => {
+                    const parent = w.closest('li, tr, .lister-item, .list_item');
+                    if (parent && parent.querySelectorAll('.pg-inline-wrapper').length > 1) {
+                        w.remove();
+                    }
+                });
+                containers.forEach(container => {
+                    if (container.dataset.pgProcessed === "true") return;
+                    if (container.querySelector('.pg-inline-wrapper')) {
+                        container.dataset.pgProcessed = "true";
+                        return;
+                    }
+                    const link = container.querySelector('a[href*="/title/tt"]');
+                    if (!link) return;
+                    const match = link.getAttribute('href').match(/\/title\/(tt\d+)/);
+                    if (!match) return;
+                    const titleId = match[1];
+                    if (registeredTtIds.has(titleId)) return;
+                    registeredTtIds.add(titleId);
+                    scanQueue.push({ container, titleId });
+                });
+                let count = 0;
+                const total = scanQueue.length;
+                if (total === 0) {
+                    status.textContent = "Semua item sudah dipindai.";
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    return;
+                }
+                for (const entry of scanQueue) {
+                    const { container, titleId } = entry;
+                    if (container.dataset.pgProcessed === "true" || container.querySelector('.pg-inline-wrapper')) continue;
+                    container.dataset.pgProcessed = "true";
+                    status.textContent = `Memproses (${++count}/${total})...`;
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'pg-inline-wrapper';
+                    wrapper.innerHTML = `
+                        <div class="pg-inline-header">
+                            <span class="pg-inline-title">SEX & NUDITY:</span>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span class="nudity-badge nudity-badge--unknown">...</span>
+                                <svg class="pg-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+                            </div>
+                        </div>
+                        <div class="pg-inline-details" style="display: none;">Memuat rincian adegan...</div>
+                    `;
+                    const targetArea = container.querySelector('.ipc-metadata-list-summary-item__c, .ipc-metadata-list-summary-item__tc, [class*="ipc-metadata-list-summary-item__c"], .cli-children, .result_text, .lister-item-content, .info');
+                    if (targetArea) {
+                        targetArea.appendChild(wrapper);
+                    } else {
+                        container.appendChild(wrapper);
+                    }
+                    const badge = wrapper.querySelector('.nudity-badge');
+                    const details = wrapper.querySelector('.pg-inline-details');
+                    const header = wrapper.querySelector('.pg-inline-header');
+                    const chevron = wrapper.querySelector('.pg-chevron');
+                    const pgData = await fetchComprehensivePG(titleId);
+                    const nudityObj = pgData ? pgData.nudity : { severity: 'unknown', items: [] };
+                    badge.className = `nudity-badge nudity-badge--${nudityObj.severity}`;
+                    badge.textContent = nudityObj.severity;
+                    if (nudityObj.items && nudityObj.items.length > 0) {
+                        details.innerHTML = `<ul>${nudityObj.items.map(i => `<li>${escapeHTML(i)}</li>`).join('')}</ul>`;
+                    } else {
+                        details.innerHTML = `<div style="color:#9ca3af; font-style:italic;">Tidak ada catatan spesifik.</div>`;
+                    }
+                    header.onclick = (e) => {
+                        e.stopPropagation();
+                        const isOpen = details.style.display !== 'none';
+                        details.style.display = isOpen ? 'none' : 'block';
+                        chevron.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+                    };
+                    await sleep(CONFIG.throttleMs);
+                }
+                status.textContent = `Selesai (${count} judul dipindai).`;
+                btn.disabled = false;
+                btn.style.opacity = '1';
+            });
+        }
+    };
+
+    // ==========================================
+    // 8. BOOTSTRAP PIPELINE & RELIABLE SPA OBSERVER
+    // ==========================================
+    function bootstrap() {
+        Logger.info(`Memuat ${CONFIG.name} v${CONFIG.version}`);
+        if (typeof GM_registerMenuCommand === "function") {
+            GM_registerMenuCommand("🧹 Bersihkan Cache IMDb Suite", () => CacheManager.clearAppCache());
+        }
+        injectGlobalCSS();
+        TitleModules.init();
+        NameModules.init();
+        SafeListScannerModule.init();
+        setInterval(() => {
+            if (SafeListScannerModule.isTargetPage() && !document.getElementById('imdb-safe-scan-panel')) {
+                SafeListScannerModule.init();
+            }
+        }, 1000);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+    } else {
+        bootstrap();
+    }
+})();
