@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Theme Filter (Pareto Pick List)
 // @namespace    http://tampermonkey.net/
-// @version      1.1.0
+// @version      1.1.1
 // @description  Dropdown/Pick list tema YouTube terurut berdasarkan prinsip Pareto (frekuensi kemunculan terbanyak) + auto-select & hide watched.
 // @author       wikusuma
 // @match        https://www.youtube.com/*
@@ -9,8 +9,8 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/wikusuma/tampermonkey/main/youtube-com/theme-filter/theme-filter.user.js
-// @downloadURL  https://raw.githubusercontent.com/wikusuma/tampermonkey/main/youtube-com/theme-filter/theme-filter.user.js
+// @updateURL    https://raw.githubusercontent.com/wikusuma/tampermonkey/main/youtube-com/Theme-Filter/Theme-Filter.js
+// @downloadURL  https://raw.githubusercontent.com/wikusuma/tampermonkey/main/youtube-com/Theme-Filter/Theme-Filter.js
 // ==/UserScript==
 
 (function () {
@@ -94,7 +94,8 @@
 
       #${CONFIG.selectId} {
         height: 36px;
-        max-width: 210px;
+        min-width: 145px;
+        max-width: 220px;
         margin-right: 8px;
         padding: 0 28px 0 12px;
         border-radius: 18px;
@@ -145,13 +146,28 @@
   }
 
   function getAllHomeChips() {
-    return Array.from(
-      document.querySelectorAll('ytd-browse[page-subtype="home"] yt-chip-cloud-chip-renderer')
-    );
+    const selectors = [
+      'ytd-feed-filter-chip-bar-renderer yt-chip-cloud-chip-renderer',
+      'yt-chip-cloud-renderer yt-chip-cloud-chip-renderer',
+      'ytd-browse[page-subtype="home"] yt-chip-cloud-chip-renderer',
+      'iron-selector#chips yt-chip-cloud-chip-renderer',
+      '#chips-wrapper yt-chip-cloud-chip-renderer',
+      'yt-chip-cloud-chip-renderer'
+    ];
+
+    for (const sel of selectors) {
+      const found = Array.from(document.querySelectorAll(sel));
+      if (found.length > 0) return found;
+    }
+    return [];
   }
 
   function getChipLabel(chip) {
-    return (chip.innerText || chip.textContent || '').replace(/\s+/g, ' ').trim();
+    const target =
+      chip.querySelector('yt-formatted-string#text, yt-formatted-string, button') || chip;
+    return (target.innerText || target.textContent || chip.getAttribute('aria-label') || '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function isChipSelected(chip) {
@@ -277,6 +293,11 @@
     select.id = CONFIG.selectId;
     select.title = 'Pilih Tema YouTube (diurutkan berdasarkan prinsip Pareto / frekuensi terbanyak)';
 
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = '⏳ Memuat tema...';
+    select.appendChild(placeholder);
+
     select.addEventListener('change', (e) => {
       const selected = e.target.value;
       if (selected) {
@@ -286,140 +307,3 @@
 
     headerButtons.prepend(select);
     return select;
-  }
-
-  function renderDropdownOptions() {
-    const select = ensureDropdownMounted();
-    if (!select) return;
-
-    const chips = getAllHomeChips();
-    if (chips.length === 0) return;
-
-    let activeLabel = '';
-    const availableThemes = [];
-    const seen = new Set();
-
-    for (const chip of chips) {
-      const label = getChipLabel(chip);
-      if (!label) continue;
-      const key = label.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      if (isChipSelected(chip)) {
-        activeLabel = label;
-      }
-
-      availableThemes.push({
-        label,
-        key,
-        count: themeStats[key] || 0
-      });
-    }
-
-    // Urutkan: frekuensi terbanyak di atas (Pareto), lalu alfabetis jika sama
-    availableThemes.sort((a, b) => {
-      if (a.key === 'all' || a.key === 'semua') return -1;
-      if (b.key === 'all' || b.key === 'semua') return 1;
-      if (b.count !== a.count) return b.count - a.count;
-      return a.label.localeCompare(b.label);
-    });
-
-    // Pisahkan menjadi Grup Pareto (Top N) dan Sisanya
-    const nonAll = availableThemes.filter(t => t.key !== 'all' && t.key !== 'semua');
-    const allItem = availableThemes.find(t => t.key === 'all' || t.key === 'semua');
-    const topPareto = nonAll.slice(0, CONFIG.paretoTopN);
-    const others = nonAll.slice(CONFIG.paretoTopN);
-
-    const prevValue = select.value;
-    select.innerHTML = '';
-
-    if (allItem) {
-      const optAll = document.createElement('option');
-      optAll.value = allItem.label;
-      optAll.textContent = `🏠 ${allItem.label}`;
-      select.appendChild(optAll);
-    }
-
-    if (topPareto.length > 0) {
-      const groupTop = document.createElement('optgroup');
-      groupTop.label = `🔥 Top ${topPareto.length} Pareto`;
-      topPareto.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item.label;
-        opt.textContent = `${item.label} (${item.count}×)`;
-        groupTop.appendChild(opt);
-      });
-      select.appendChild(groupTop);
-    }
-
-    if (others.length > 0) {
-      const groupOthers = document.createElement('optgroup');
-      groupOthers.label = 'Tema Lainnya';
-      others.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item.label;
-        opt.textContent = `${item.label} (${item.count}×)`;
-        groupOthers.appendChild(opt);
-      });
-      select.appendChild(groupOthers);
-    }
-
-    if (activeLabel) {
-      select.value = activeLabel;
-    } else if (prevValue) {
-      select.value = prevValue;
-    }
-  }
-
-  // --- 6. FALLBACK HIDE WATCHED ---
-  function hideWatchedVideosFallback() {
-    if (!CONFIG.hideWatched || !isHomePage()) return;
-    document
-      .querySelectorAll('ytd-browse[page-subtype="home"] ytd-thumbnail-overlay-resume-playback-renderer')
-      .forEach(indicator => {
-        const richItem = indicator.closest('ytd-rich-item-renderer');
-        if (richItem && richItem.style.display !== 'none') {
-          richItem.style.display = 'none';
-        }
-      });
-  }
-
-  // --- 7. SINKRONISASI & EVENT SPA ---
-  function syncUI() {
-    injectStyles();
-    if (!isHomePage()) {
-      ensureDropdownMounted();
-      return;
-    }
-
-    scanAndRecordThemes();
-    renderDropdownOptions();
-    hideWatchedVideosFallback();
-
-    if (CONFIG.autoApplyLast && !hasAutoApplied && !isSwitching) {
-      const lastTheme = GM_getValue(STORAGE_KEYS.lastSelected, '');
-      if (lastTheme && findChipByLabel(lastTheme)) {
-        hasAutoApplied = true;
-        activateTheme(lastTheme, false);
-      }
-    }
-  }
-
-  window.addEventListener('yt-navigate-start', () => {
-    if (isHomePage()) {
-      hasAutoApplied = false;
-    }
-  });
-
-  window.addEventListener('yt-navigate-finish', () => {
-    setTimeout(syncUI, 250);
-  });
-
-  const observer = new MutationObserver(() => {
-    clearTimeout(observerTimer);
-    observerTimer = setTimeout(syncUI, 200);
-  });
-
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-})();
