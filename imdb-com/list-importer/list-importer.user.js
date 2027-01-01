@@ -2,13 +2,12 @@
 // @name            List Importer
 // @namespace       List Importer
 // @match           https://www.imdb.com/list/*
-// @version         11.3
+// @version         11.5
 // @license         GNU General Public License v3.0 or later
-// @description     Import batch titles/people into IMDb lists with GM_xmlhttpRequest (CORS bypass), CSRF handling, and dynamic DOM injection
+// @description     Import batch titles/people into IMDb lists with full IMDb Web-Next headers and dynamic DOM injection
 // @updateURL       https://raw.githubusercontent.com/wikusuma/tampermonkey/main/imdb-com/list-importer/list-importer.user.js
 // @downloadURL     https://raw.githubusercontent.com/wikusuma/tampermonkey/main/imdb-com/list-importer/list-importer.user.js
-// @grant           GM_xmlhttpRequest
-// @connect         api.graphql.imdb.com
+// @grant           none
 // ==/UserScript==
 
 (function () {
@@ -21,13 +20,18 @@
 
   const GRAPHQL_ENDPOINT = 'https://api.graphql.imdb.com/';
 
-  // Mutasi GraphQL ringkas
+  // Mutasi GraphQL resmi AddConstToList
   const GQL_ADD_ITEM = `
-    mutation AddConstToList($listId: ID!, $constId: ID!) {
+    mutation AddConstToList($listId: ID!, $constId: ID!, $includeListItemMetadata: Boolean!) {
       addItemToList(input: {listId: $listId, item: {itemElementId: $constId}}) {
         listId
         modifiedItem {
           itemId
+          createdDate
+          absolutePosition
+          listItem @include(if: $includeListItemMetadata) {
+            __typename
+          }
         }
       }
     }
@@ -141,77 +145,60 @@
   }
 
   async function sendGQL(query, operationName, variables, signal, retryCount = 0) {
-    if (signal?.aborted) {
-      const abortErr = new Error('Aborted');
-      abortErr.name = 'AbortError';
-      throw abortErr;
-    }
+    try {
+      const sessionId = getCookie('session-id');
+      const headers = {
+        'accept': 'application/graphql+json, application/json',
+        'content-type': 'application/json',
+        'x-imdb-client-name': 'imdb-web-next-localized',
+        'x-imdb-consent-info': 'eyJhZ2VTaWduYWwiOiJBRFVMVCIsImRpc2FibGVJQkEiOmZhbHNlLCJkaXNhYmxlUDEzbiI6ZmFsc2UsImlzR2RwciI6ZmFsc2V9',
+        'x-imdb-user-country': 'US',
+        'x-imdb-user-language': 'en-US'
+      };
 
-    const sessionId = getCookie('session-id');
-    const headers = {
-      'Accept': 'application/graphql+json, application/json',
-      'Content-Type': 'application/json',
-      'Origin': 'https://www.imdb.com',
-      'Referer': 'https://www.imdb.com/'
-    };
+      if (sessionId) {
+        headers['x-amzn-sessionid'] = sessionId;
+      }
 
-    if (sessionId) {
-      headers['x-amzn-sessionid'] = sessionId;
-    }
-
-    return new Promise((resolve, reject) => {
-      const req = GM_xmlhttpRequest({
+      const res = await fetch(GRAPHQL_ENDPOINT, {
         method: 'POST',
-        url: GRAPHQL_ENDPOINT,
+        mode: 'cors',
+        referrer: 'https://www.imdb.com/',
         headers,
-        data: JSON.stringify({ query, operationName, variables }),
-        withCredentials: true,
-        onload: async (res) => {
-          if (res.status === 429) {
-            if (retryCount >= 4) return reject(new Error('Rate limit (429)'));
-            const delay = Math.pow(2, retryCount) * 2000;
-            await new Promise(r => setTimeout(r, delay));
-            try {
-              resolve(await sendGQL(query, operationName, variables, signal, retryCount + 1));
-            } catch (e) {
-              reject(e);
-            }
-            return;
-          }
-
-          if (res.status < 200 || res.status >= 300) {
-            return reject(new Error(`HTTP ${res.status}: ${res.responseText?.slice(0, 150)}`));
-          }
-
-          try {
-            const json = JSON.parse(res.responseText);
-            if (json.errors && json.errors.length > 0) {
-              return reject(new Error(json.errors[0].message));
-            }
-            resolve(json);
-          } catch (e) {
-            reject(new Error(`Parse JSON gagal: ${e.message}`));
-          }
-        },
-        onerror: () => reject(new Error('Network error (GM_xmlhttpRequest)')),
-        onabort: () => {
-          const abortErr = new Error('Aborted');
-          abortErr.name = 'AbortError';
-          reject(abortErr);
-        }
+        credentials: 'include',
+        body: JSON.stringify({
+          query,
+          operationName,
+          variables
+        }),
+        signal
       });
 
-      if (signal) {
-        signal.addEventListener('abort', () => req.abort(), { once: true });
+      if (res.status === 429) {
+        if (retryCount >= 4) throw new Error('Rate limit (429)');
+        const delay = Math.pow(2, retryCount) * 2000;
+        await new Promise(r => setTimeout(r, delay));
+        return sendGQL(query, operationName, variables, signal, retryCount + 1);
       }
-    }).catch(async (err) => {
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 150)}`);
+      }
+
+      const json = await res.json();
+      if (json.errors && json.errors.length > 0) {
+        throw new Error(json.errors[0].message);
+      }
+      return json;
+    } catch (err) {
       if (err.name === 'AbortError') throw err;
       if (retryCount < 2) {
         await new Promise(r => setTimeout(r, 1000));
         return sendGQL(query, operationName, variables, signal, retryCount + 1);
       }
       throw err;
-    });
+    }
   }
 
   async function runImport(panel) {
@@ -261,7 +248,8 @@
         try {
           const res = await sendGQL(GQL_ADD_ITEM, 'AddConstToList', {
             listId,
-            constId: target.constId
+            constId: target.constId,
+            includeListItemMetadata: false
           }, signal);
 
           const addedItemId = res.data?.addItemToList?.modifiedItem?.itemId;
@@ -321,7 +309,7 @@
 
     panel.innerHTML = `
       <div style="font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #f5c518;">
-        IMDb List Importer v11.3 (lsId: ${listId})
+        IMDb List Importer v11.5 (lsId: ${listId})
       </div>
 
       <textarea id="cli-input-text" rows="4" placeholder="Tempel URL IMDb (tt1234567 / nm1234567), link, atau CSV..."
